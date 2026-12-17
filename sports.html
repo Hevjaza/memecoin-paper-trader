@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="theme-color" content="#101820">
+    <meta name="description" content="Fotbolls- och travanalys med lokal paper-simulering. Inga riktiga spel.">
+    <link rel="stylesheet" href="./styles.css?v=8">
+    <link rel="stylesheet" href="./sports.css?v=1">
+    <title>Fotboll & trav · Paper-analys</title>
+  </head>
+  <body>
+    <main class="shell sports-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SPORT · PAPER ONLY</p>
+          <h1>Fotboll & trav</h1>
+        </div>
+        <span class="status running">Inga riktiga spel</span>
+      </header>
+
+      <a class="sports-link" href="./index.html">← Till memecoin-appen</a>
+
+      <aside class="notice">
+        <strong>Endast papperssimulering.</strong> Klistra in oddsen från ATG eller Svenska Spel.
+        Du anger själv sannolikheten; verktyget räknar edge och simulerar en paper-insats.
+        Det loggar lokalt och skickar inga spel.
+      </aside>
+
+      <section class="summary sports-summary" aria-label="Paper-statistik">
+        <article class="metric"><span>Paper-kassa</span><strong id="bankroll">$1,000</strong><small>simulerad</small></article>
+        <article class="metric"><span>Nettoresultat</span><strong id="net-profit">$0.00</strong><small id="roi">ROI 0%</small></article>
+        <article class="metric"><span>Spel i dag</span><strong id="daily-risk">$0 / $30</strong><small id="daily-count">0 paper-spel</small></article>
+        <article class="metric"><span>Träffar</span><strong id="record">0–0</strong><small id="pending-count">0 väntar på resultat</small></article>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <h2>Analysera odds</h2>
+          <span>1% insats · 3% max dagsrisk</span>
+        </div>
+        <form id="sports-form" class="sports-form">
+          <label class="field">
+            <span>Sport</span>
+            <select id="sport">
+              <option value="football">Fotboll</option>
+              <option value="horse">Trav / häst</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Marknad</span>
+            <select id="market"></select>
+          </label>
+          <label class="field full">
+            <span>Match eller lopp</span>
+            <input id="event" maxlength="100" placeholder="t.ex. Sverige–Norge eller V85 Solvalla" required>
+          </label>
+          <label class="field">
+            <span>Utfall / häst</span>
+            <input id="selection" maxlength="80" placeholder="t.ex. Sverige, 2–1 eller hästnamn" required>
+          </label>
+          <label class="field">
+            <span>Odds från</span>
+            <select id="source">
+              <option>ATG</option>
+              <option>Svenska Spel</option>
+              <option>Annan källa</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Decimalodds</span>
+            <input id="odds" type="number" min="1.01" step="0.01" placeholder="2.50" required>
+          </label>
+          <label class="field">
+            <span>Din uppskattade chans (%)</span>
+            <input id="probability" type="number" min="0.1" max="99.9" step="0.1" placeholder="45" required>
+          </label>
+          <label class="field">
+            <span>Minsta värde-edge (%)</span>
+            <input id="minimum-edge" type="number" min="0" max="50" step="0.5" value="3" required>
+          </label>
+          <label class="field">
+            <span>Paper-startkassa (SEK)</span>
+            <input id="starting-bankroll" type="number" min="1" step="1" value="1000" required>
+          </label>
+          <div class="field full actions">
+            <button class="button primary" type="submit">Analysera & simulera paper-spel</button>
+            <button class="button danger" id="reset-sports" type="button">Nollställ paper-historik</button>
+          </div>
+        </form>
+        <div class="analysis-result" id="analysis-result" aria-live="polite">
+          Ange odds och en egen sannolikhetsbedömning för att analysera värdet.
+        </div>
+      </section>
+
+      <section class="panel activity">
+        <div class="section-heading">
+          <h2>Paper-spelhistorik</h2>
+          <span>Resultat registreras manuellt</span>
+        </div>
+        <ol id="sports-bets" class="trade-list">
+          <li class="empty">Dina paper-spel visas här.</li>
+        </ol>
+      </section>
+
+      <details class="install-help">
+        <summary>Hur fungerar analysen?</summary>
+        <ol>
+          <li>Implicerad chans = 1 ÷ odds. Verktyget jämför den med din uppskattning.</li>
+          <li>Paper-spel görs bara om edge når minimikravet och förväntat värde är positivt.</li>
+          <li>Varje paper-insats är 1% av startkassan. Sammanlagd dagsrisk är begränsad till 3%.</li>
+          <li>Det här är en kalkylator, inte en AI som hämtar lag-, häst- eller formdata. Egna uppskattningar kan vara fel.</li>
+        </ol>
+      </details>
+      <footer>All historik stannar lokalt i den här webbläsaren. Inga riktiga insatser eller kontoinloggningar.</footer>
+    </main>
+    <script src="./sports-engine.js?v=1"></script>
+    <script src="./sports.js?v=1"></script>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "meme-paper-shell-v7";
+const CACHE_NAME = "meme-paper-shell-v8";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -9,6 +9,11 @@ const APP_FILES = [
   "./manifest.webmanifest?v=7",
   "./icon.svg",
   "./apple-touch-icon.png",
+  "./sports.html",
+  "./styles.css?v=8",
+  "./sports.css?v=1",
+  "./sports-engine.js?v=1",
+  "./sports.js?v=1",
 ];
 
 self.addEventListener("install", (event) => {

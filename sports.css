@@ -1,0 +1,118 @@
+.sports-shell {
+  max-width: 760px;
+}
+
+.sports-link {
+  display: inline-flex;
+  margin: 0 0 14px;
+  color: #86c3ff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sports-summary {
+  margin: 12px 0;
+}
+
+.sports-form {
+  margin-top: 12px;
+}
+
+select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  appearance: none;
+  background: #111d25;
+  color: #f5f8fa;
+  font: inherit;
+  font-size: 1rem;
+}
+
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(96, 224, 189, 0.12);
+}
+
+.analysis-result {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #111d25;
+  color: #cbd9df;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.analysis-result.positive {
+  border-color: rgba(96, 224, 189, 0.55);
+  color: #a7f3df;
+}
+
+.analysis-result.negative {
+  border-color: rgba(255, 144, 127, 0.45);
+  color: #ffc0b5;
+}
+
+.sports-bet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 12px;
+  align-items: center;
+}
+
+.sports-bet strong,
+.sports-bet small {
+  display: block;
+}
+
+.sports-bet small {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.sports-bet .paper-value {
+  text-align: right;
+  color: var(--accent);
+}
+
+.sports-bet-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sports-bet-actions button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: #eef4f7;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.sports-bet-actions button:disabled {
+  opacity: 0.6;
+}
+
+.sports-bet .won {
+  color: var(--accent);
+}
+
+.sports-bet .lost {
+  color: var(--danger);
+}
+
+@media (max-width: 420px) {
+  .sports-form {
+    grid-template-columns: 1fr;
+  }
+}
