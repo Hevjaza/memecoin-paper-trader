@@ -16,9 +16,23 @@ const positionElement = document.querySelector("#position");
 const liquidityElement = document.querySelector("#pool-liquidity");
 const warmupElement = document.querySelector("#warmup");
 const tradeList = document.querySelector("#trade-list");
+const liveEnabledElement = document.querySelector("#live-enabled");
+const liveWarningElement = document.querySelector("#live-warning");
+const walletButton = document.querySelector("#wallet-button");
+const walletAddressElement = document.querySelector("#wallet-address");
+const liveBuyUsdElement = document.querySelector("#live-buy-usd");
+const liveSlippageElement = document.querySelector("#live-slippage");
+const walletStatusElement = document.querySelector("#wallet-status");
+const liveModeElement = document.querySelector("#live-mode");
+const liveModeDetailElement = document.querySelector("#live-mode-detail");
+const liveLastSignalElement = document.querySelector("#live-last-signal");
+const liveLastTimeElement = document.querySelector("#live-last-time");
+const liveTxCountElement = document.querySelector("#live-tx-count");
 
 const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 let currentRun = null;
+let walletConnection = null;
+let liveTxCount = 0;
 
 function stateKey(tokenAddress) {
   return `meme-paper-v1:${tokenAddress}`;
@@ -37,9 +51,13 @@ function setControlsRunning(running) {
   cashInput.disabled = running;
   liquidityInput.disabled = running;
   intervalInput.disabled = running;
+  liveEnabledElement.disabled = running;
+  liveBuyUsdElement.disabled = running;
+  liveSlippageElement.disabled = running;
+  walletButton.disabled = running || !liveEnabledElement.checked;
 }
 
-function appendTrade(trade, symbol) {
+function appendTrade(trade, symbol, mode = "PAPER") {
   const empty = tradeList.querySelector(".empty");
   if (empty) {
     empty.remove();
@@ -50,7 +68,7 @@ function appendTrade(trade, symbol) {
     ? ""
     : ` · P/L ${trade.realizedPnl >= 0 ? "+" : ""}$${trade.realizedPnl.toFixed(2)}`;
   row.textContent =
-    `${new Date(trade.timestamp).toLocaleString()} · PAPER ${trade.side} ` +
+    `${new Date(trade.timestamp).toLocaleString()} · ${mode} ${trade.side} ` +
     `${trade.quantity.toPrecision(6)} ${symbol} at $${trade.price.toPrecision(7)} ` +
     `· avgift $${trade.fee.toFixed(2)} · ${trade.reason}${pnl}`;
   tradeList.prepend(row);
@@ -87,6 +105,8 @@ function validateSettings() {
   const initialCash = Number(cashInput.value);
   const minLiquidityUsd = Number(liquidityInput.value);
   const intervalSeconds = Number(intervalInput.value);
+  const liveBuyUsd = Number(liveBuyUsdElement.value);
+  const liveSlippage = Number(liveSlippageElement.value);
   if (!addressPattern.test(tokenAddress)) {
     throw new Error("Ange en giltig Solana mint-adress i Base58-format.");
   }
@@ -99,7 +119,26 @@ function validateSettings() {
   if (!Number.isInteger(intervalSeconds) || intervalSeconds < 5) {
     throw new Error("Intervall måste vara minst 5 sekunder.");
   }
-  return { tokenAddress, initialCash, minLiquidityUsd, intervalSeconds };
+  if (liveEnabledElement.checked) {
+    if (!walletConnection) {
+      throw new Error("Anslut Phantom innan live-läge startas.");
+    }
+    if (!Number.isFinite(liveBuyUsd) || liveBuyUsd < 1) {
+      throw new Error("Live-köpbeloppet måste vara minst 1 USDC.");
+    }
+    if (!Number.isInteger(liveSlippage) || liveSlippage < 1 || liveSlippage > 5000) {
+      throw new Error("Live-slippage måste vara mellan 1 och 5000 bps.");
+    }
+  }
+  return {
+    tokenAddress,
+    initialCash,
+    minLiquidityUsd,
+    intervalSeconds,
+    liveEnabled: liveEnabledElement.checked,
+    liveBuyUsd,
+    liveSlippage,
+  };
 }
 
 async function fetchSolanaPrice(tokenAddress, minLiquidityUsd, signal) {
@@ -190,6 +229,50 @@ async function pollLoop(run) {
       renderPortfolio(run.portfolio, market.price, market.symbol, market.liquidityUsd);
       if (trade) {
         appendTrade(trade, market.symbol);
+        liveLastSignalElement.textContent = trade.side;
+        liveLastTimeElement.textContent =
+          new Date(trade.timestamp).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        if (run.settings.liveEnabled && walletConnection) {
+          try {
+            setStatus("Väntar på Phantom-godkännande…", "running");
+            let liveResult;
+            if (trade.side === "BUY") {
+              liveResult = await PhantomLiveTrading.buy(
+                walletConnection.provider,
+                walletConnection.publicKey,
+                run.settings.tokenAddress,
+                run.settings.liveBuyUsd,
+                run.settings.liveSlippage,
+              );
+            } else {
+              liveResult = await PhantomLiveTrading.sell(
+                walletConnection.provider,
+                walletConnection.publicKey,
+                run.settings.tokenAddress,
+                run.settings.liveSlippage,
+              );
+            }
+            appendTrade(
+              {
+                ...trade,
+                reason: `${trade.reason} · tx ${liveResult.signature}`,
+              },
+              market.symbol,
+              "LIVE",
+            );
+            liveTxCount += 1;
+            liveTxCountElement.textContent = String(liveTxCount);
+            warmupElement.textContent =
+              `Live-swap skickad: ${liveResult.signature.slice(0, 12)}…`;
+            setStatus("Live-swap skickad", "running");
+          } catch (error) {
+            warmupElement.textContent = `Live-swap avbröts eller misslyckades: ${error.message}`;
+            setStatus("Live-fel", "error");
+          }
+        }
       }
       setStatus("Kör paper", "running");
       await waitForNextPoll(run, run.settings.intervalSeconds * 1000);
@@ -210,6 +293,45 @@ async function pollLoop(run) {
     }
   }
 }
+
+liveEnabledElement.addEventListener("change", () => {
+  if (liveEnabledElement.checked) {
+    const accepted = window.confirm(
+      "AKTIVERA LIVE-HANDEL?\n\nAppen kan skicka riktiga swaptransaktioner som Phantom visar för godkännande. Du kan förlora hela beloppet.",
+    );
+    if (!accepted) {
+      liveEnabledElement.checked = false;
+    }
+  }
+  liveWarningElement.hidden = !liveEnabledElement.checked;
+  walletButton.disabled = !liveEnabledElement.checked;
+  liveModeElement.textContent = liveEnabledElement.checked ? "LIVE" : "PAPER";
+  liveModeDetailElement.textContent = liveEnabledElement.checked
+    ? "Kräver Phantom-godkännande"
+    : "Inga riktiga swappar";
+  walletStatusElement.textContent = liveEnabledElement.checked
+    ? "Live-läge är aktiverat men ingen swap körs förrän en signal uppstår och Phantom godkänner."
+    : "Live-läge är avstängt.";
+});
+
+walletButton.addEventListener("click", async () => {
+  try {
+    walletButton.disabled = true;
+    walletStatusElement.textContent = "Öppnar Phantom-anslutning…";
+    walletConnection = await PhantomLiveTrading.connect();
+    walletAddressElement.value =
+      `${walletConnection.publicKey.slice(0, 5)}…${walletConnection.publicKey.slice(-5)}`;
+    walletStatusElement.textContent =
+      `Phantom ansluten: ${walletConnection.publicKey}`;
+    liveModeDetailElement.textContent = "Phantom ansluten · godkännande krävs";
+  } catch (error) {
+    walletConnection = null;
+    walletAddressElement.value = "";
+    walletStatusElement.textContent = error.message;
+  } finally {
+    walletButton.disabled = !liveEnabledElement.checked;
+  }
+});
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -293,6 +415,10 @@ resetButton.addEventListener("click", () => {
   positionElement.textContent = "0";
   liquidityElement.textContent = "Ingen prisdata";
   warmupElement.textContent = "Paper-kontot nollställt";
+  liveLastSignalElement.textContent = "Väntar";
+  liveLastTimeElement.textContent = "Ingen signal ännu";
+  liveTxCount = 0;
+  liveTxCountElement.textContent = "0";
   setStatus("Stoppad");
 });
 

@@ -1,9 +1,10 @@
-const CACHE_NAME = "meme-paper-shell-v2";
+const CACHE_NAME = "meme-paper-shell-v3";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./paper-engine.js",
+  "./live-trading.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",

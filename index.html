@@ -24,9 +24,57 @@
       </header>
 
       <aside class="notice">
-        <strong>Endast simulering.</strong> Appen hämtar publika priser men använder ingen plånbok
-        och skickar inga riktiga transaktioner.
+        <strong>Paper-läge är standard.</strong> Live-läge kräver explicit aktivering, Phantom-anslutning
+        och godkännande av varje transaktion i Phantom. Inga privata nycklar lagras i appen.
       </aside>
+
+      <section class="panel live-panel">
+        <div class="section-heading">
+          <h2>Live-handel med Phantom</h2>
+          <span>Godkännande krävs i Phantom</span>
+        </div>
+        <label class="check">
+          <input id="live-enabled" type="checkbox">
+          <span>Aktivera riktiga swappar</span>
+        </label>
+        <aside id="live-warning" class="live-warning" hidden>
+          Live-handel innebär förlust av riktiga pengar. Appen har inga privata nycklar eller
+          seedfras; varje swap godkänns i Phantom. Starta bara med ett belopp du tåls att förlora.
+        </aside>
+        <div class="live-status-grid" aria-label="Live-status">
+          <article>
+            <span>Handelsläge</span>
+            <strong id="live-mode">PAPER</strong>
+            <small id="live-mode-detail">Inga riktiga swappar</small>
+          </article>
+          <article>
+            <span>Senaste signal</span>
+            <strong id="live-last-signal">Väntar</strong>
+            <small id="live-last-time">Ingen signal ännu</small>
+          </article>
+          <article>
+            <span>Live-transaktioner</span>
+            <strong id="live-tx-count">0</strong>
+            <small>Godkända av Phantom</small>
+          </article>
+        </div>
+        <div class="live-grid">
+          <button class="button" id="wallet-button" type="button" disabled>Anslut Phantom</button>
+          <label class="field">
+            <span>Ansluten plånbok</span>
+            <input id="wallet-address" type="text" readonly placeholder="Inte ansluten">
+          </label>
+          <label class="field">
+            <span>Köpbelopp per signal (USDC)</span>
+            <input id="live-buy-usd" type="number" min="1" step="0.01" value="25">
+          </label>
+          <label class="field">
+            <span>Swap-slippage (bps)</span>
+            <input id="live-slippage" type="number" min="1" max="5000" step="1" value="100">
+          </label>
+        </div>
+        <p class="hint" id="wallet-status">Live-läge är avstängt.</p>
+      </section>
 
       <section class="panel">
         <h2>Paper-konto</h2>
@@ -106,6 +154,7 @@
       <footer>Prisdata från DexScreener · Paper-saldo sparas lokalt i webbläsaren</footer>
     </main>
     <script src="./paper-engine.js"></script>
+    <script src="./live-trading.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

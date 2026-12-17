@@ -98,6 +98,83 @@ h2 {
   line-height: 1.45;
 }
 
+.live-panel {
+  margin-bottom: 14px;
+  border-color: rgba(241, 184, 109, 0.42);
+}
+
+.live-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+.live-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.live-status-grid article {
+  min-width: 0;
+  min-height: 92px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    linear-gradient(145deg, rgba(96, 224, 189, 0.055), transparent 70%),
+    #111d25;
+}
+
+.live-status-grid article span,
+.live-status-grid article small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-status-grid article strong {
+  display: block;
+  margin: 7px 0 5px;
+  color: #f5f8fa;
+  font-size: 1.08rem;
+  letter-spacing: 0.01em;
+}
+
+.live-status-grid article:first-child strong {
+  color: var(--accent);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #f1d2a2;
+  font-weight: 700;
+}
+
+.check input {
+  width: 20px;
+  min-height: 20px;
+  accent-color: var(--accent);
+}
+
+.live-warning {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: rgba(255, 144, 127, 0.1);
+  color: #ffc0b5;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .panel,
 .metric {
   border: 1px solid var(--line);
@@ -315,5 +392,17 @@ footer {
 
   .actions .button.danger {
     flex-basis: 100%;
+  }
+
+  .live-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .live-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .live-status-grid article:last-child {
+    grid-column: 1 / -1;
   }
 }
