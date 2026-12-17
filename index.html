@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.dexscreener.com https://lite-api.jup.ag; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.dexscreener.com https://frontend-api.pump.fun https://lite-api.jup.ag; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests">
     <meta name="theme-color" content="#101820">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,6 +28,111 @@
         <strong>Paper-läge är standard.</strong> Live-läge kräver explicit aktivering, Phantom-anslutning
         och godkännande av varje transaktion i Phantom. Inga privata nycklar lagras i appen.
       </aside>
+
+      <section class="panel trading-hub" aria-label="Aktiv bot-panel">
+        <div class="hub-header">
+          <div class="bot-id">
+            <span class="bot-avatar">V</span>
+            <div>
+              <strong id="bot-title">A-3 v2 – $JEPA</strong>
+              <small id="bot-meta">17/12 · SL · paper</small>
+            </div>
+          </div>
+          <div class="bot-pnl">
+            <strong id="hub-pnl">−0.0171 SOL</strong>
+            <small id="hub-pnl-usd">≈ −$0.97</small>
+          </div>
+        </div>
+
+        <div class="hub-scanline">
+          <div>
+            <span class="live-dot"></span>
+            <strong id="hub-scan-count">7 agenter · 6 trender · 1 källor</strong>
+          </div>
+          <span id="hub-scan-status">PAPERSÖKNING</span>
+        </div>
+
+        <div class="hub-metrics">
+          <div><span>AFFÄRER</span><strong id="hub-trades">73</strong></div>
+          <div><span>SIGNALER</span><strong id="hub-signals">1</strong></div>
+          <div><span>VINST</span><strong id="hub-wins">17</strong></div>
+          <div><span>FÖRLUST</span><strong id="hub-losses">56</strong></div>
+          <div><span>TRAFIK</span><strong id="hub-traffic">23%</strong></div>
+        </div>
+
+        <div class="agent-wheel" aria-label="Agentnätverk">
+          <div class="orbit orbit-a"></div>
+          <div class="orbit orbit-b"></div>
+          <div class="core-node">
+            <span class="core-mark">V</span>
+          </div>
+          <button class="agent-node agent-si" type="button"><strong>SI</strong><small>$STI</small></button>
+          <button class="agent-node agent-tr" type="button"><strong>TR</strong><small>$TRAC</small></button>
+          <button class="agent-node agent-to" type="button"><strong>TO</strong><small>$STOVS</small></button>
+          <button class="agent-node agent-ad" type="button"><strong>AD</strong><small>$ADM</small></button>
+          <button class="agent-node agent-pi" type="button"><strong>PI</strong><small>$PINO</small></button>
+          <button class="agent-node agent-bi" type="button"><strong>BI</strong><small>$BINU</small></button>
+          <div class="wheel-tool tool-one">⚡</div>
+          <div class="wheel-tool tool-two">◎</div>
+          <div class="wheel-tool tool-three">▧</div>
+        </div>
+
+        <div class="hub-bottom">
+          <article class="position-card">
+            <div class="position-head">
+              <span>POSITION · PAPER</span>
+              <strong id="hub-position-symbol">Ingen position</strong>
+            </div>
+            <div class="position-action">
+              <strong id="hub-position-action">Väntar</strong>
+              <small id="hub-position-time">Ingen signal</small>
+            </div>
+            <div class="position-size">
+              <span id="hub-position-size">0 SOL</span>
+              <strong id="hub-position-multiple">×0.00</strong>
+            </div>
+            <div class="position-track"><i id="hub-position-track"></i></div>
+          </article>
+          <article class="return-card">
+            <span>Avkastning</span>
+            <strong id="hub-return">+0.0%</strong>
+            <strong id="hub-profit">+$0.00</strong>
+            <small id="hub-risk-status">RISK OK</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel scanner-panel">
+        <div class="section-heading">
+          <h2>Automatisk marknadssökning</h2>
+          <span id="scanner-status">Väntar</span>
+        </div>
+        <div class="scanner-controls">
+          <label class="check">
+            <input id="auto-scan-enabled" type="checkbox" checked>
+            <span>Hitta memecoins automatiskt</span>
+          </label>
+          <label class="field">
+            <span>Minsta likviditet (USD)</span>
+            <input id="scan-min-liquidity" type="number" min="100" step="100" value="10000">
+          </label>
+          <label class="field">
+            <span>Max antal kandidater</span>
+            <input id="scan-limit" type="number" min="1" max="20" step="1" value="5">
+          </label>
+          <label class="check">
+            <input id="sniper-enabled" type="checkbox">
+            <span>Sniper / Flash-läge</span>
+          </label>
+          <label class="field">
+            <span>Flash-kontroll</span>
+            <input id="sniper-age" type="number" min="1" max="1440" step="1" value="60" aria-label="Max ålder i minuter">
+          </label>
+        </div>
+        <div id="candidate-list" class="candidate-list">
+          <p class="empty">Kandidater visas efter marknadsskanning.</p>
+        </div>
+      </section>
 
       <section class="panel live-panel">
         <div class="section-heading">

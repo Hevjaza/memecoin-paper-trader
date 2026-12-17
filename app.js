@@ -16,6 +16,13 @@ const positionElement = document.querySelector("#position");
 const liquidityElement = document.querySelector("#pool-liquidity");
 const warmupElement = document.querySelector("#warmup");
 const tradeList = document.querySelector("#trade-list");
+const autoScanEnabled = document.querySelector("#auto-scan-enabled");
+const scanMinLiquidity = document.querySelector("#scan-min-liquidity");
+const scanLimit = document.querySelector("#scan-limit");
+const sniperEnabled = document.querySelector("#sniper-enabled");
+const sniperAge = document.querySelector("#sniper-age");
+const scannerStatus = document.querySelector("#scanner-status");
+const candidateList = document.querySelector("#candidate-list");
 const liveEnabledElement = document.querySelector("#live-enabled");
 const liveWarningElement = document.querySelector("#live-warning");
 const walletButton = document.querySelector("#wallet-button");
@@ -33,6 +40,22 @@ const tickerChangeElement = document.querySelector("#ticker-change");
 const tickerLowElement = document.querySelector("#ticker-low");
 const tickerHighElement = document.querySelector("#ticker-high");
 const tickerPointsElement = document.querySelector("#ticker-points");
+const hubPnlElement = document.querySelector("#hub-pnl");
+const hubPnlUsdElement = document.querySelector("#hub-pnl-usd");
+const hubTradesElement = document.querySelector("#hub-trades");
+const hubSignalsElement = document.querySelector("#hub-signals");
+const hubWinsElement = document.querySelector("#hub-wins");
+const hubLossesElement = document.querySelector("#hub-losses");
+const hubTrafficElement = document.querySelector("#hub-traffic");
+const hubPositionSymbolElement = document.querySelector("#hub-position-symbol");
+const hubPositionActionElement = document.querySelector("#hub-position-action");
+const hubPositionTimeElement = document.querySelector("#hub-position-time");
+const hubPositionSizeElement = document.querySelector("#hub-position-size");
+const hubPositionMultipleElement = document.querySelector("#hub-position-multiple");
+const hubPositionTrackElement = document.querySelector("#hub-position-track");
+const hubReturnElement = document.querySelector("#hub-return");
+const hubProfitElement = document.querySelector("#hub-profit");
+const hubRiskStatusElement = document.querySelector("#hub-risk-status");
 
 const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 let currentRun = null;
@@ -167,11 +190,21 @@ function appendTrade(trade, symbol, mode = "PAPER") {
   while (tradeList.children.length > 50) {
     tradeList.lastElementChild.remove();
   }
+  hubPositionSymbolElement.textContent = mode === "LIVE" ? symbol : symbol;
+  hubPositionActionElement.textContent =
+    `${trade.side === "BUY" ? "KÖPT" : "SÅLT"} · ${mode}`;
+  hubPositionTimeElement.textContent =
+    new Date(trade.timestamp).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 }
 
 function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
   const equity = portfolio.cash + portfolio.quantity * price;
   const returnPercent = (equity / portfolio.initialCash - 1) * 100;
+  const profit = equity - portfolio.initialCash;
+  const solValue = price > 0 ? profit / price : 0;
   priceElement.textContent = `$${price.toPrecision(8)}`;
   symbolElement.textContent = symbol;
   equityElement.textContent = `$${equity.toFixed(2)}`;
@@ -183,6 +216,39 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
     `Prisprover ${Math.min(portfolio.prices.length, portfolio.config.slowWindow + 1)}/` +
     `${portfolio.config.slowWindow + 1}`;
   drawPriceChart(portfolio.prices);
+  hubPnlElement.textContent = `${solValue >= 0 ? "+" : "−"}${Math.abs(solValue).toFixed(4)} SOL`;
+  hubPnlUsdElement.textContent =
+    `≈ ${profit >= 0 ? "+" : "−"}$${Math.abs(profit).toFixed(2)}`;
+  hubTradesElement.textContent = String(portfolio.trades.length);
+  hubSignalsElement.textContent = String(portfolio.trades.filter((trade) => trade.side === "BUY").length);
+  hubWinsElement.textContent = String(portfolio.trades.filter((trade) =>
+    trade.realizedPnl !== null && trade.realizedPnl > 0
+  ).length);
+  hubLossesElement.textContent = String(portfolio.trades.filter((trade) =>
+    trade.realizedPnl !== null && trade.realizedPnl <= 0
+  ).length);
+  hubTrafficElement.textContent =
+    `${Math.min(100, portfolio.prices.length * 4)}%`;
+  hubPositionSymbolElement.textContent =
+    portfolio.quantity > 0 ? symbol : "Ingen position";
+  hubPositionActionElement.textContent =
+    portfolio.quantity > 0 ? "LÅNG · PAPER" : "Väntar";
+  hubPositionTimeElement.textContent =
+    portfolio.quantity > 0 ? "Position aktiv" : "Ingen signal";
+  hubPositionSizeElement.textContent =
+    `${portfolio.quantity.toPrecision(6)} ${symbol}`;
+  const multiple = portfolio.quantity > 0 && portfolio.entryPrice > 0
+    ? price / portfolio.entryPrice
+    : 0;
+  hubPositionMultipleElement.textContent = `×${multiple.toFixed(2)}`;
+  hubPositionTrackElement.style.width =
+    `${Math.max(5, Math.min(100, 50 + returnPercent * 2))}%`;
+  hubReturnElement.textContent =
+    `${returnPercent >= 0 ? "+" : ""}${returnPercent.toFixed(1)}%`;
+  hubProfitElement.textContent =
+    `${profit >= 0 ? "+" : "−"}$${Math.abs(profit).toFixed(2)}`;
+  hubRiskStatusElement.textContent =
+    portfolio.tradePaused ? "TRADING PAUSAT" : "RISK OK";
 }
 
 function loadPortfolio(tokenAddress, initialCash) {
@@ -232,6 +298,120 @@ function validateSettings() {
     liveBuyUsd,
     liveSlippage,
   };
+}
+
+async function fetchPumpCandidates(limit) {
+  try {
+    const response = await fetch(
+      `https://frontend-api.pump.fun/coins?offset=0&limit=${limit}&sort=created_timestamp&order=DESC&includeNsfw=false`,
+      { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) },
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (!Array.isArray(data)) return [];
+    return data.flatMap((coin) => {
+      const mint = coin?.mint;
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint || "")) return [];
+      return [{
+        mint,
+        symbol: String(coin.symbol || coin.name || mint.slice(0, 6)).slice(0, 12),
+        source: "Pump.fun",
+        createdAt: Number(coin.created_timestamp || 0),
+        liquidityUsd: 0,
+        priceUsd: 0,
+      }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function fetchDexCandidates(limit) {
+  try {
+    const response = await fetch(
+      `https://api.dexscreener.com/latest/dex/search?q=solana`,
+      { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) },
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (!Array.isArray(data?.pairs)) return [];
+    return data.pairs
+      .filter((pair) =>
+        pair?.chainId === "solana" &&
+        pair?.baseToken?.address &&
+        /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(pair.baseToken.address),
+      )
+      .map((pair) => ({
+        mint: pair.baseToken.address,
+        symbol: String(pair.baseToken.symbol || pair.baseToken.address.slice(0, 6)).slice(0, 12),
+        source: "DexScreener",
+        createdAt: pair.pairCreatedAt || 0,
+        liquidityUsd: Number(pair.liquidity?.usd || 0),
+        priceUsd: Number(pair.priceUsd || 0),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function scanMarketCandidates() {
+  if (!autoScanEnabled?.checked) return;
+  const minimum = Number(scanMinLiquidity.value);
+  const limit = Number(scanLimit.value);
+  const sniper = sniperEnabled.checked;
+  scannerStatus.textContent = "Skannar…";
+  const [pump, dex] = await Promise.all([
+    fetchPumpCandidates(sniper ? limit * 3 : limit),
+    fetchDexCandidates(limit * 3),
+  ]);
+  const now = Date.now();
+  const ageLimitMs = Number(sniperAge.value) * 60_000;
+  const merged = new Map();
+  for (const candidate of [...dex, ...pump]) {
+    const existing = merged.get(candidate.mint);
+    if (existing) {
+      existing.sources = `${existing.sources}, ${candidate.source}`;
+      existing.liquidityUsd = Math.max(existing.liquidityUsd, candidate.liquidityUsd);
+      existing.priceUsd = existing.priceUsd || candidate.priceUsd;
+      existing.createdAt = existing.createdAt || candidate.createdAt;
+    } else {
+      merged.set(candidate.mint, { ...candidate, sources: candidate.source });
+    }
+  }
+  const candidates = [...merged.values()]
+    .filter((candidate) => candidate.liquidityUsd >= minimum)
+    .filter((candidate) => !sniper || !candidate.createdAt ||
+      now - candidate.createdAt <= ageLimitMs)
+    .filter((candidate) => Number.isFinite(candidate.priceUsd) && candidate.priceUsd >= 0)
+    .sort((left, right) => right.liquidityUsd - left.liquidityUsd)
+    .slice(0, limit);
+
+  candidateList.replaceChildren();
+  if (candidates.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Inga kandidater klarade likviditets- och säkerhetsfiltren.";
+    candidateList.append(empty);
+  } else {
+    candidates.forEach((candidate) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "candidate";
+      card.innerHTML =
+        `<span><strong>${candidate.symbol}</strong><small>${candidate.sources}</small></span>` +
+        `<span><strong>$${candidate.liquidityUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}</strong>` +
+        `<small>${candidate.mint.slice(0, 5)}…${candidate.mint.slice(-5)}</small></span>`;
+      card.addEventListener("click", () => {
+        tokenInput.value = candidate.mint;
+        candidateList.querySelectorAll(".candidate").forEach((item) => item.classList.remove("selected"));
+        card.classList.add("selected");
+        warmupElement.textContent = `${candidate.symbol} vald för paper-trading.`;
+      });
+      candidateList.append(card);
+    });
+  }
+  scannerStatus.textContent =
+    `${candidates.length} kandidat${candidates.length === 1 ? "" : "er"} · ${sniper ? "Sniper" : "Standard"}`;
 }
 
 async function fetchSolanaPrice(tokenAddress, minLiquidityUsd, signal) {
@@ -457,6 +637,9 @@ form.addEventListener("submit", (event) => {
     currentRun = run;
     setControlsRunning(true);
     setStatus("Ansluter…", "running");
+    if (autoScanEnabled.checked) {
+      scanMarketCandidates();
+    }
     pollLoop(run);
   } catch (error) {
     setStatus("Fel", "error");
