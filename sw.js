@@ -1,12 +1,12 @@
-const CACHE_NAME = "meme-paper-shell-v6";
+const CACHE_NAME = "meme-paper-shell-v7";
 const APP_FILES = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./paper-engine.js",
-  "./live-trading.js",
-  "./app.js",
-  "./manifest.webmanifest",
+  "./styles.css?v=7",
+  "./paper-engine.js?v=7",
+  "./live-trading.js?v=7",
+  "./app.js?v=7",
+  "./manifest.webmanifest?v=7",
   "./icon.svg",
   "./apple-touch-icon.png",
 ];

@@ -820,7 +820,15 @@ window.addEventListener("resize", () => {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (sessionStorage.getItem("paper-app-updated") !== "7") {
+        sessionStorage.setItem("paper-app-updated", "7");
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register("./sw.js").then((registration) => {
+      registration.update();
+    }).catch(() => {
       warmupElement.textContent = "Offline-cache kunde inte aktiveras; appen fungerar medan sidan är öppen.";
     });
   });
