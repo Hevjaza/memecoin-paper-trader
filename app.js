@@ -40,6 +40,10 @@ const tickerChangeElement = document.querySelector("#ticker-change");
 const tickerLowElement = document.querySelector("#ticker-low");
 const tickerHighElement = document.querySelector("#ticker-high");
 const tickerPointsElement = document.querySelector("#ticker-points");
+const chartTitleElement = document.querySelector("#chart-title");
+const agentWheel = document.querySelector(".agent-wheel");
+const hubScanCountElement = document.querySelector("#hub-scan-count");
+const hubScanStatusElement = document.querySelector("#hub-scan-status");
 const hubPnlElement = document.querySelector("#hub-pnl");
 const hubPnlUsdElement = document.querySelector("#hub-pnl-usd");
 const hubTradesElement = document.querySelector("#hub-trades");
@@ -61,6 +65,9 @@ const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 let currentRun = null;
 let walletConnection = null;
 let liveTxCount = 0;
+let scannerBusy = false;
+let scannerTimer = null;
+let autoStarting = false;
 
 function drawPriceChart(prices) {
   if (!priceChart) return;
@@ -153,6 +160,12 @@ function stateKey(tokenAddress) {
   return `meme-paper-v1:${tokenAddress}`;
 }
 
+function normalizeTimestamp(timestamp) {
+  const value = Number(timestamp);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return value < 1_000_000_000_000 ? value * 1000 : value;
+}
+
 function setStatus(text, mode = "") {
   statusElement.textContent = text;
   statusElement.className = `status ${mode}`.trim();
@@ -204,9 +217,10 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
   const equity = portfolio.cash + portfolio.quantity * price;
   const returnPercent = (equity / portfolio.initialCash - 1) * 100;
   const profit = equity - portfolio.initialCash;
-  const solValue = price > 0 ? profit / price : 0;
   priceElement.textContent = `$${price.toPrecision(8)}`;
   symbolElement.textContent = symbol;
+  document.querySelector("#bot-title").textContent = `PAPER BOT · $${symbol}`;
+  document.querySelector("#bot-meta").textContent = "MARKNADSPOLL · SIMULERADE AFFÄRER";
   equityElement.textContent = `$${equity.toFixed(2)}`;
   returnElement.textContent = `${returnPercent >= 0 ? "+" : ""}${returnPercent.toFixed(2)}%`;
   cashElement.textContent = `$${portfolio.cash.toFixed(2)}`;
@@ -216,9 +230,12 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
     `Prisprover ${Math.min(portfolio.prices.length, portfolio.config.slowWindow + 1)}/` +
     `${portfolio.config.slowWindow + 1}`;
   drawPriceChart(portfolio.prices);
-  hubPnlElement.textContent = `${solValue >= 0 ? "+" : "−"}${Math.abs(solValue).toFixed(4)} SOL`;
-  hubPnlUsdElement.textContent =
-    `≈ ${profit >= 0 ? "+" : "−"}$${Math.abs(profit).toFixed(2)}`;
+  chartTitleElement.textContent = `${symbol} · PAPER-PRIS`;
+  hubScanStatusElement.textContent = "PAPER-AKTIV";
+  agentWheel?.classList.add("active");
+  hubPnlElement.textContent =
+    `${profit >= 0 ? "+" : "−"}$${Math.abs(profit).toFixed(2)}`;
+  hubPnlUsdElement.textContent = "Paper-resultat · USD";
   hubTradesElement.textContent = String(portfolio.trades.length);
   hubSignalsElement.textContent = String(portfolio.trades.filter((trade) => trade.side === "BUY").length);
   hubWinsElement.textContent = String(portfolio.trades.filter((trade) =>
@@ -227,8 +244,7 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
   hubLossesElement.textContent = String(portfolio.trades.filter((trade) =>
     trade.realizedPnl !== null && trade.realizedPnl <= 0
   ).length);
-  hubTrafficElement.textContent =
-    `${Math.min(100, portfolio.prices.length * 4)}%`;
+  hubTrafficElement.textContent = String(portfolio.prices.length);
   hubPositionSymbolElement.textContent =
     portfolio.quantity > 0 ? symbol : "Ingen position";
   hubPositionActionElement.textContent =
@@ -236,7 +252,7 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
   hubPositionTimeElement.textContent =
     portfolio.quantity > 0 ? "Position aktiv" : "Ingen signal";
   hubPositionSizeElement.textContent =
-    `${portfolio.quantity.toPrecision(6)} ${symbol}`;
+    `${portfolio.quantity.toPrecision(6)} tokens`;
   const multiple = portfolio.quantity > 0 && portfolio.entryPrice > 0
     ? price / portfolio.entryPrice
     : 0;
@@ -326,44 +342,88 @@ async function fetchPumpCandidates(limit) {
   }
 }
 
-async function fetchDexCandidates(limit) {
+async function fetchDexCandidates(limit, extraMints = []) {
   try {
-    const response = await fetch(
-      `https://api.dexscreener.com/latest/dex/search?q=solana`,
+    const endpoints = [
+      "https://api.dexscreener.com/token-profiles/latest/v1",
+      "https://api.dexscreener.com/token-boosts/latest/v1",
+      "https://api.dexscreener.com/token-boosts/top/v1",
+    ];
+    const responses = await Promise.all(endpoints.map(async (url) => {
+      try {
+        const response = await fetch(url, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        });
+        return response.ok ? response.json() : [];
+      } catch {
+        return [];
+      }
+    }));
+    const mints = new Map(extraMints.map((candidate) => [
+      candidate.mint,
+      {
+        ...candidate,
+        liquidityUsd: 0,
+        priceUsd: 0,
+      },
+    ]));
+    for (const response of responses) {
+      const entries = Array.isArray(response) ? response : [];
+      for (const entry of entries) {
+        const mint = entry?.tokenAddress;
+        if (entry?.chainId === "solana" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint || "")) {
+          mints.set(mint, {
+            mint,
+            symbol: mint.slice(0, 6),
+            source: "DexScreener",
+            createdAt: 0,
+            liquidityUsd: 0,
+            priceUsd: 0,
+          });
+        }
+      }
+    }
+    const addresses = [...mints.keys()].slice(0, Math.min(limit, 30));
+    if (addresses.length === 0) return [];
+    const pairsResponse = await fetch(
+      `https://api.dexscreener.com/tokens/v1/solana/${addresses.join(",")}`,
       { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) },
     );
-    if (!response.ok) return [];
-    const data = await response.json();
-    if (!Array.isArray(data?.pairs)) return [];
-    return data.pairs
-      .filter((pair) =>
-        pair?.chainId === "solana" &&
-        pair?.baseToken?.address &&
-        /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(pair.baseToken.address),
-      )
-      .map((pair) => ({
-        mint: pair.baseToken.address,
-        symbol: String(pair.baseToken.symbol || pair.baseToken.address.slice(0, 6)).slice(0, 12),
-        source: "DexScreener",
-        createdAt: pair.pairCreatedAt || 0,
-        liquidityUsd: Number(pair.liquidity?.usd || 0),
-        priceUsd: Number(pair.priceUsd || 0),
-      }));
+    if (!pairsResponse.ok) return [...mints.values()];
+    const pairs = await pairsResponse.json();
+    if (!Array.isArray(pairs)) return [...mints.values()];
+    for (const pair of pairs) {
+      const item = mints.get(pair?.baseToken?.address);
+      if (!item || pair.chainId !== "solana") continue;
+      const liquidity = Number(pair.liquidity?.usd || 0);
+      if (liquidity > item.liquidityUsd) {
+        item.symbol = String(pair.baseToken.symbol || item.symbol).slice(0, 12);
+        item.createdAt = Number(pair.pairCreatedAt || 0);
+        item.liquidityUsd = liquidity;
+        item.priceUsd = Number(pair.priceUsd || 0);
+      }
+    }
+    return [...mints.values()];
   } catch {
     return [];
   }
 }
 
 async function scanMarketCandidates() {
-  if (!autoScanEnabled?.checked) return;
+  if (!autoScanEnabled?.checked || scannerBusy) return [];
+  scannerBusy = true;
   const minimum = Number(scanMinLiquidity.value);
   const limit = Number(scanLimit.value);
   const sniper = sniperEnabled.checked;
   scannerStatus.textContent = "Skannar…";
-  const [pump, dex] = await Promise.all([
-    fetchPumpCandidates(sniper ? limit * 3 : limit),
-    fetchDexCandidates(limit * 3),
-  ]);
+  hubScanStatusElement.textContent = "SKANNAR";
+  agentWheel?.classList.add("scanning");
+  let candidates = [];
+  try {
+  const pump = await fetchPumpCandidates(sniper ? limit * 3 : limit);
+  const dex = await fetchDexCandidates(limit * 3, pump);
   const now = Date.now();
   const ageLimitMs = Number(sniperAge.value) * 60_000;
   const merged = new Map();
@@ -378,10 +438,12 @@ async function scanMarketCandidates() {
       merged.set(candidate.mint, { ...candidate, sources: candidate.source });
     }
   }
-  const candidates = [...merged.values()]
+  candidates = [...merged.values()]
     .filter((candidate) => candidate.liquidityUsd >= minimum)
-    .filter((candidate) => !sniper || !candidate.createdAt ||
-      now - candidate.createdAt <= ageLimitMs)
+    .filter((candidate) => {
+      const createdAt = normalizeTimestamp(candidate.createdAt);
+      return !sniper || !createdAt || now - createdAt <= ageLimitMs;
+    })
     .filter((candidate) => Number.isFinite(candidate.priceUsd) && candidate.priceUsd >= 0)
     .sort((left, right) => right.liquidityUsd - left.liquidityUsd)
     .slice(0, limit);
@@ -390,28 +452,55 @@ async function scanMarketCandidates() {
   if (candidates.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    empty.textContent = "Inga kandidater klarade likviditets- och säkerhetsfiltren.";
+    empty.textContent = "Inga kandidater klarade filtren. Skanningen försöker igen automatiskt.";
     candidateList.append(empty);
   } else {
     candidates.forEach((candidate) => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "candidate";
-      card.innerHTML =
-        `<span><strong>${candidate.symbol}</strong><small>${candidate.sources}</small></span>` +
-        `<span><strong>$${candidate.liquidityUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}</strong>` +
-        `<small>${candidate.mint.slice(0, 5)}…${candidate.mint.slice(-5)}</small></span>`;
+      const identity = document.createElement("span");
+      const symbol = document.createElement("strong");
+      symbol.textContent = candidate.symbol;
+      const source = document.createElement("small");
+      source.textContent = candidate.sources;
+      identity.append(symbol, source);
+      const market = document.createElement("span");
+      const liquidity = document.createElement("strong");
+      liquidity.textContent =
+        `$${candidate.liquidityUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+      const mint = document.createElement("small");
+      mint.textContent = `${candidate.mint.slice(0, 5)}…${candidate.mint.slice(-5)}`;
+      market.append(liquidity, mint);
+      card.append(identity, market);
       card.addEventListener("click", () => {
         tokenInput.value = candidate.mint;
         candidateList.querySelectorAll(".candidate").forEach((item) => item.classList.remove("selected"));
         card.classList.add("selected");
-        warmupElement.textContent = `${candidate.symbol} vald för paper-trading.`;
+        warmupElement.textContent = `${candidate.symbol} vald. Startar paper-bevakning.`;
+        if (!currentRun) form.requestSubmit();
       });
       candidateList.append(card);
     });
   }
   scannerStatus.textContent =
     `${candidates.length} kandidat${candidates.length === 1 ? "" : "er"} · ${sniper ? "Sniper" : "Standard"}`;
+  hubScanCountElement.textContent =
+    `${candidates.length} tokens · ${new Set(candidates.flatMap((item) => item.sources.split(", "))).size} källor`;
+  hubScanStatusElement.textContent = currentRun ? "PAPER-AKTIV" : "SKANNING AKTIV";
+  if (!currentRun && !autoStarting && candidates.length > 0) {
+    autoStarting = true;
+    const best = candidates[0];
+    tokenInput.value = best.mint;
+    warmupElement.textContent = `Automatiskt vald: ${best.symbol} · $${best.liquidityUsd.toLocaleString()} likviditet.`;
+    form.requestSubmit();
+    autoStarting = false;
+  }
+  return candidates;
+  } finally {
+    scannerBusy = false;
+    agentWheel?.classList.remove("scanning");
+  }
 }
 
 async function fetchSolanaPrice(tokenAddress, minLiquidityUsd, signal) {
@@ -543,6 +632,10 @@ async function pollLoop(run) {
         }
       }
       setStatus("Kör paper", "running");
+      hubScanStatusElement.textContent = "PAPER-AKTIV";
+      hubScanCountElement.textContent =
+        `1 token · ${run.portfolio.prices.length} prisprover`;
+      agentWheel?.classList.add("active");
       await waitForNextPoll(run, run.settings.intervalSeconds * 1000);
     }
   } catch (error) {
@@ -637,9 +730,6 @@ form.addEventListener("submit", (event) => {
     currentRun = run;
     setControlsRunning(true);
     setStatus("Ansluter…", "running");
-    if (autoScanEnabled.checked) {
-      scanMarketCandidates();
-    }
     pollLoop(run);
   } catch (error) {
     setStatus("Fel", "error");
@@ -694,6 +784,22 @@ resetButton.addEventListener("click", () => {
 });
 
 drawPriceChart([]);
+scanMarketCandidates();
+scannerTimer = window.setInterval(() => {
+  if (autoScanEnabled.checked) {
+    scanMarketCandidates();
+  }
+}, 60_000);
+
+autoScanEnabled.addEventListener("change", () => {
+  if (autoScanEnabled.checked) {
+    scanMarketCandidates();
+  } else {
+    scannerStatus.textContent = "Pausad";
+    hubScanStatusElement.textContent = currentRun ? "PAPER-AKTIV" : "PAUSAD";
+  }
+});
+
 window.addEventListener("resize", () => {
   const tokenAddress = tokenInput.value.trim();
   if (!addressPattern.test(tokenAddress)) {

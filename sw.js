@@ -1,4 +1,4 @@
-const CACHE_NAME = "meme-paper-shell-v5";
+const CACHE_NAME = "meme-paper-shell-v6";
 const APP_FILES = [
   "./",
   "./index.html",
