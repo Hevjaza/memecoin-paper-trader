@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.dexscreener.com https://lite-api.jup.ag; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests">
     <meta name="theme-color" content="#101820">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,12 +36,18 @@
         </div>
         <label class="check">
           <input id="live-enabled" type="checkbox">
-          <span>Aktivera riktiga swappar</span>
+          <span>Säker live-offert (riktiga swappar blockerade)</span>
         </label>
         <aside id="live-warning" class="live-warning" hidden>
           Live-handel innebär förlust av riktiga pengar. Appen har inga privata nycklar eller
           seedfras; varje swap godkänns i Phantom. Starta bara med ett belopp du tåls att förlora.
         </aside>
+        <div class="risk-strip" aria-label="Aktiva riskkontroller">
+          <span><i class="risk-dot"></i>Risk per trade ≤2%</span>
+          <span><i class="risk-dot"></i>Max drawdown 25%</span>
+          <span><i class="risk-dot"></i>Trailing stop 12%</span>
+          <span><i class="risk-dot"></i>Take-profit 50%</span>
+        </div>
         <div class="live-status-grid" aria-label="Live-status">
           <article>
             <span>Handelsläge</span>
@@ -57,6 +64,21 @@
             <strong id="live-tx-count">0</strong>
             <small>Godkända av Phantom</small>
           </article>
+        </div>
+        <div class="market-ticker" aria-label="Live prisgraf">
+          <div class="ticker-head">
+            <div>
+              <span class="live-dot"></span>
+              <span>MARKNADSPULS</span>
+            </div>
+            <strong id="ticker-change">—</strong>
+          </div>
+          <canvas id="price-chart" width="720" height="220" aria-label="Prisgraf"></canvas>
+          <div class="ticker-foot">
+            <span id="ticker-low">L —</span>
+            <span id="ticker-points">0 prisprover</span>
+            <span id="ticker-high">H —</span>
+          </div>
         </div>
         <div class="live-grid">
           <button class="button" id="wallet-button" type="button" disabled>Anslut Phantom</button>

@@ -28,11 +28,103 @@ const liveModeDetailElement = document.querySelector("#live-mode-detail");
 const liveLastSignalElement = document.querySelector("#live-last-signal");
 const liveLastTimeElement = document.querySelector("#live-last-time");
 const liveTxCountElement = document.querySelector("#live-tx-count");
+const priceChart = document.querySelector("#price-chart");
+const tickerChangeElement = document.querySelector("#ticker-change");
+const tickerLowElement = document.querySelector("#ticker-low");
+const tickerHighElement = document.querySelector("#ticker-high");
+const tickerPointsElement = document.querySelector("#ticker-points");
 
 const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 let currentRun = null;
 let walletConnection = null;
 let liveTxCount = 0;
+
+function drawPriceChart(prices) {
+  if (!priceChart) return;
+  const rect = priceChart.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(300, Math.floor(rect.width));
+  const height = 220;
+  priceChart.width = Math.floor(width * dpr);
+  priceChart.height = Math.floor(height * dpr);
+  const context = priceChart.getContext("2d");
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+
+  if (prices.length === 0) {
+    context.fillStyle = "#7e929e";
+    context.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
+    context.textAlign = "center";
+    context.fillText("Väntar på första prisprovet", width / 2, height / 2);
+    tickerChangeElement.textContent = "—";
+    tickerChangeElement.className = "";
+    tickerLowElement.textContent = "L —";
+    tickerHighElement.textContent = "H —";
+    tickerPointsElement.textContent = "0 prisprover";
+    return;
+  }
+
+  const data = prices.slice(-60);
+  const low = Math.min(...data);
+  const high = Math.max(...data);
+  const spread = high - low || high * 0.01 || 1;
+  const padX = 12;
+  const padTop = 34;
+  const padBottom = 28;
+  const usableWidth = width - padX * 2;
+  const usableHeight = height - padTop - padBottom;
+  const pointX = (index) =>
+    padX + (data.length === 1 ? usableWidth / 2 : (index / (data.length - 1)) * usableWidth);
+  const pointY = (value) =>
+    padTop + ((high - value) / (spread * 1.08)) * usableHeight;
+
+  const fill = context.createLinearGradient(0, padTop, 0, height - padBottom);
+  fill.addColorStop(0, "rgba(96, 224, 189, 0.38)");
+  fill.addColorStop(1, "rgba(96, 224, 189, 0)");
+  context.beginPath();
+  context.moveTo(pointX(0), height - padBottom);
+  data.forEach((value, index) => context.lineTo(pointX(index), pointY(value)));
+  context.lineTo(pointX(data.length - 1), height - padBottom);
+  context.closePath();
+  context.fillStyle = fill;
+  context.fill();
+
+  const stroke = context.createLinearGradient(padX, 0, width - padX, 0);
+  stroke.addColorStop(0, "#65aaff");
+  stroke.addColorStop(0.65, "#60e0bd");
+  stroke.addColorStop(1, "#c5ffea");
+  context.beginPath();
+  data.forEach((value, index) => {
+    if (index === 0) context.moveTo(pointX(index), pointY(value));
+    else context.lineTo(pointX(index), pointY(value));
+  });
+  context.lineWidth = 2.5;
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.strokeStyle = stroke;
+  context.shadowBlur = 10;
+  context.shadowColor = "rgba(96, 224, 189, 0.45)";
+  context.stroke();
+  context.shadowBlur = 0;
+
+  const lastIndex = data.length - 1;
+  context.beginPath();
+  context.arc(pointX(lastIndex), pointY(data[lastIndex]), 4.5, 0, Math.PI * 2);
+  context.fillStyle = "#d7fff4";
+  context.shadowBlur = 14;
+  context.shadowColor = "#60e0bd";
+  context.fill();
+  context.shadowBlur = 0;
+
+  const first = data[0];
+  const last = data[data.length - 1];
+  const change = ((last / first - 1) * 100);
+  tickerChangeElement.textContent = `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`;
+  tickerChangeElement.className = change < 0 ? "negative" : "";
+  tickerLowElement.textContent = `L $${low.toPrecision(7)}`;
+  tickerHighElement.textContent = `H $${high.toPrecision(7)}`;
+  tickerPointsElement.textContent = `${prices.length} prisprover`;
+}
 
 function stateKey(tokenAddress) {
   return `meme-paper-v1:${tokenAddress}`;
@@ -90,6 +182,7 @@ function renderPortfolio(portfolio, price, symbol, liquidityUsd) {
   warmupElement.textContent =
     `Prisprover ${Math.min(portfolio.prices.length, portfolio.config.slowWindow + 1)}/` +
     `${portfolio.config.slowWindow + 1}`;
+  drawPriceChart(portfolio.prices);
 }
 
 function loadPortfolio(tokenAddress, initialCash) {
@@ -182,7 +275,14 @@ async function fetchSolanaPrice(tokenAddress, minLiquidityUsd, signal) {
       "Kontrollera mint-adressen eller sänk likviditetsgränsen.",
     );
   }
-  return candidates[0];
+  const liquiditySorted = [...candidates].sort((left, right) => right.liquidityUsd - left.liquidityUsd);
+  const highest = liquiditySorted[0];
+  const prices = candidates.map((candidate) => candidate.price).sort((left, right) => left - right);
+  const median = prices[Math.floor(prices.length / 2)];
+  if (candidates.length >= 2 && Math.abs(highest.price / median - 1) > 0.15) {
+    throw new Error("Priset avvek mer än 15% mellan likvida Solana-pooler. Bevakningen pausades.");
+  }
+  return { ...highest, price: median };
 }
 
 function waitForNextPoll(run, milliseconds) {
@@ -237,37 +337,25 @@ async function pollLoop(run) {
           });
         if (run.settings.liveEnabled && walletConnection) {
           try {
-            setStatus("Väntar på Phantom-godkännande…", "running");
-            let liveResult;
+            setStatus("Skapar säker live-offert…", "running");
+            let preview;
             if (trade.side === "BUY") {
-              liveResult = await PhantomLiveTrading.buy(
-                walletConnection.provider,
-                walletConnection.publicKey,
+              preview = await PhantomLiveTrading.previewBuy(
                 run.settings.tokenAddress,
                 run.settings.liveBuyUsd,
                 run.settings.liveSlippage,
               );
             } else {
-              liveResult = await PhantomLiveTrading.sell(
-                walletConnection.provider,
-                walletConnection.publicKey,
+              preview = await PhantomLiveTrading.previewSell(
                 run.settings.tokenAddress,
+                run.settings.liveBuyUsd,
                 run.settings.liveSlippage,
               );
             }
-            appendTrade(
-              {
-                ...trade,
-                reason: `${trade.reason} · tx ${liveResult.signature}`,
-              },
-              market.symbol,
-              "LIVE",
-            );
-            liveTxCount += 1;
-            liveTxCountElement.textContent = String(liveTxCount);
             warmupElement.textContent =
-              `Live-swap skickad: ${liveResult.signature.slice(0, 12)}…`;
-            setStatus("Live-swap skickad", "running");
+              `Live-offert ${preview.side} skapad · ingen swap skickad · ${preview.securityNotice}`;
+            liveTxCountElement.textContent = "0";
+            setStatus("Säker live-offert", "running");
           } catch (error) {
             warmupElement.textContent = `Live-swap avbröts eller misslyckades: ${error.message}`;
             setStatus("Live-fel", "error");
@@ -297,7 +385,7 @@ async function pollLoop(run) {
 liveEnabledElement.addEventListener("change", () => {
   if (liveEnabledElement.checked) {
     const accepted = window.confirm(
-      "AKTIVERA LIVE-HANDEL?\n\nAppen kan skicka riktiga swaptransaktioner som Phantom visar för godkännande. Du kan förlora hela beloppet.",
+      "AKTIVERA SÄKER LIVE-OFFERTFÖRHANDSVISNING?\n\nAppen blockerar riktiga swappar i detta läge och skickar ingen transaktion.",
     );
     if (!accepted) {
       liveEnabledElement.checked = false;
@@ -420,6 +508,25 @@ resetButton.addEventListener("click", () => {
   liveTxCount = 0;
   liveTxCountElement.textContent = "0";
   setStatus("Stoppad");
+});
+
+drawPriceChart([]);
+window.addEventListener("resize", () => {
+  const tokenAddress = tokenInput.value.trim();
+  if (!addressPattern.test(tokenAddress)) {
+    drawPriceChart([]);
+    return;
+  }
+  const saved = localStorage.getItem(stateKey(tokenAddress));
+  if (!saved) {
+    drawPriceChart([]);
+    return;
+  }
+  try {
+    drawPriceChart(JSON.parse(saved).prices || []);
+  } catch {
+    drawPriceChart([]);
+  }
 });
 
 if ("serviceWorker" in navigator) {
