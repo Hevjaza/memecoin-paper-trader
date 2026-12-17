@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101820">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="description" content="Paper trading för Solana-memecoins. Inga riktiga affärer.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Meme Paper Trader</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SOLANA · PAPER TRADING</p>
+          <h1>Meme Paper Trader</h1>
+        </div>
+        <span class="status" id="status" role="status">Stoppad</span>
+      </header>
+
+      <aside class="notice">
+        <strong>Endast simulering.</strong> Appen hämtar publika priser men använder ingen plånbok
+        och skickar inga riktiga transaktioner.
+      </aside>
+
+      <section class="panel">
+        <h2>Paper-konto</h2>
+        <form id="settings-form">
+          <label class="field full">
+            <span>Solana token mint</span>
+            <input id="token-address" name="token-address" autocomplete="off" autocapitalize="off"
+              spellcheck="false" placeholder="Klistra in token-adressen" required>
+          </label>
+          <label class="field">
+            <span>Startsaldo (USD)</span>
+            <input id="starting-cash" name="starting-cash" type="number" min="0.01" step="any"
+              value="1000" required>
+          </label>
+          <label class="field">
+            <span>Minsta pool-likviditet (USD)</span>
+            <input id="min-liquidity" name="min-liquidity" type="number" min="0.01" step="any"
+              value="10000" required>
+          </label>
+          <label class="field">
+            <span>Intervall (sekunder)</span>
+            <input id="poll-interval" name="poll-interval" type="number" min="5" step="1"
+              value="60" required>
+          </label>
+          <div class="field actions">
+            <button class="button primary" id="start-button" type="submit">Starta paper trading</button>
+            <button class="button" id="stop-button" type="button" disabled>Stoppa</button>
+            <button class="button danger" id="reset-button" type="button">Nollställ konto</button>
+          </div>
+        </form>
+        <p class="hint">Strategi: glidande medelvärde 5/20 · positionsstorlek 25% · stop-loss 20% ·
+          simulerad avgift 1% + slippage 0,5% per sida. Första signalen kräver 21 prisprover.</p>
+      </section>
+
+      <section class="summary" aria-label="Kontosammanfattning">
+        <article class="metric">
+          <span>Senaste pris</span>
+          <strong id="price">$—</strong>
+          <small id="token-symbol">Ingen token vald</small>
+        </article>
+        <article class="metric">
+          <span>Paper-värde</span>
+          <strong id="equity">$1,000.00</strong>
+          <small id="return">+0.00%</small>
+        </article>
+        <article class="metric">
+          <span>Kontanter</span>
+          <strong id="cash">$1,000.00</strong>
+          <small>USD</small>
+        </article>
+        <article class="metric">
+          <span>Position</span>
+          <strong id="position">0</strong>
+          <small id="pool-liquidity">Ingen prisdata</small>
+        </article>
+      </section>
+
+      <section class="panel activity">
+        <div class="section-heading">
+          <h2>Affärer</h2>
+          <span id="warmup">Väntar på prisdata</span>
+        </div>
+        <ol id="trade-list" class="trade-list">
+          <li class="empty">Dina simulerade affärer visas här.</li>
+        </ol>
+      </section>
+
+      <details class="install-help">
+        <summary>Lägg till på iPhone-hemskärmen</summary>
+        <ol>
+          <li>Öppna appens HTTPS-adress i Safari.</li>
+          <li>Tryck på Dela och välj <strong>Lägg till på hemskärmen</strong>.</li>
+          <li>Starta appen från den nya ikonen. Prisbevakning pågår bara medan appen är öppen.</li>
+        </ol>
+      </details>
+
+      <footer>Prisdata från DexScreener · Paper-saldo sparas lokalt i webbläsaren</footer>
+    </main>
+    <script src="./paper-engine.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

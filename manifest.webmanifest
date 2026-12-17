@@ -1,0 +1,19 @@
+{
+  "name": "Memecoin Paper Trader",
+  "short_name": "Meme Paper",
+  "description": "Paper trading för Solana-memecoins. Inga riktiga affärer.",
+  "lang": "sv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
